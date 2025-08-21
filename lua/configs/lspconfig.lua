@@ -1,87 +1,57 @@
--- load defaults i.e lua_lsp
-require("nvchad.configs.lspconfig").defaults()
+-- Use Neovim >= 0.11 declarative LSP API and keep NvChad hooks
 
-local lspconfig = require "lspconfig"
+local nvlsp = require("nvchad.configs.lspconfig")
+local mason_lspconfig = require("mason-lspconfig")
 
--- EXAMPLE
-local servers = { "html", "cssls", "basedpyright", "bashls", "ts_ls", "solidity_ls_nomicfoundation" }
-local nvlsp = require "nvchad.configs.lspconfig"
+-- Servers with default minimal opts; per-server table can include settings/cmd/on_attach/etc.
+local servers = {
+  html = {},
+  cssls = {},
+  bashls = {},
+  ts_ls = {},
+  solidity_ls_nomicfoundation = {},
+  -- based-pyright will be configured below with custom settings
+}
 
--- lsps with default config
-for _, lsp in ipairs(servers) do
-  lspconfig[lsp].setup {
-    on_attach = nvlsp.on_attach,
-    on_init = nvlsp.on_init,
-    capabilities = nvlsp.capabilities,
-  }
+-- Register default servers using vim.lsp.enable/config
+for name, opts in pairs(servers) do
+  vim.lsp.enable(name)
+  -- merge common hooks if not provided
+  opts.on_attach = opts.on_attach or nvlsp.on_attach
+  opts.on_init = opts.on_init or nvlsp.on_init
+  opts.capabilities = opts.capabilities or nvlsp.capabilities
+  vim.lsp.config(name, opts)
 end
 
--- configuring single server, example: based-pyright, typescript
-----------------------------------------------------------------
+-- based-pyright specific config
+local basedpyright_opts = {
+  on_attach = nvlsp.on_attach,
+  on_init = nvlsp.on_init,
+  capabilities = nvlsp.capabilities,
 
--- based-pyright specific setup (override defaults)
-local basedpyright_settings = {
-  python = {
-    analysis = {
-      typeCheckingMode = "standard",          -- off | basic | standard | strict
-      autoSearchPaths = true,
-      useLibraryCodeForTypes = true,
-      diagnosticMode = "workspace",
-      diagnosticSeverityOverrides = {
-        -- tune specific diagnostics (example: silence undefined class in-class annotations)
-        reportUndefinedVariable = "none",
+  -- optional: uncomment/change cmd if the executable name differs
+  -- cmd = { "based-pyright-langserver", "--stdio" },
+
+  settings = {
+    python = {
+      analysis = {
+        autoSearchPaths = true,
+        useLibraryCodeForTypes = true,
+        typeCheckingMode = "standard",      -- off | basic | standard | strict
+        diagnosticMode = "workspace",
+        diagnosticSeverityOverrides = {
+          -- tune as needed; example: silence undefined-variable warnings inside class bodies
+          reportUndefinedVariable = "none",
+        },
       },
     },
   },
 }
 
--- if your server binary is named differently, set cmd
--- local cmd = { "based-pyright-langserver", "--stdio" } -- adjust if not needed
+vim.lsp.enable("basedpyright")
+vim.lsp.config("basedpyright", basedpyright_opts)
 
-lspconfig.basedpyright.setup {
-  on_attach = nvlsp.on_attach,
-  on_init = nvlsp.on_init,
-  capabilities = nvlsp.capabilities,
-  settings = basedpyright_settings,
-  -- uncomment the following line if based-pyright binary isn't detected automatically
-  -- cmd = cmd,
-}
+-- Ensure Mason will manage installation; map mason names if needed
+-- If mason installs with a different package name, ensure it's included in mason_lspconfig.setup
+-- Example: mason_lspconfig.setup({ ensure_installed = { "based-pyright" } }) -- run elsewhere as desired
 
--- lspconfig.ts_ls.setup {
---   on_attach = nvlsp.on_attach,
---   on_init = nvlsp.on_init,
---   capabilities = nvlsp.capabilities,
--- }
-
--- vim.api.nvim_create_autocmd('FileType', {
---   pattern = 'sh',
---   callback = function()
---     vim.lsp.start({
---       name = 'bash-language-server',
---       cmd = { 'bash-language-server', 'start' },
---     })
---   end,
--- })
---
--- >= nvim 0.11
--- local servers = {
---   html = {},
---   awk_ls = {},
---   bashls = {},
---
---   pyright = {
---     settings = {
---       python = {
---         analysis = {
---           autoSearchPaths = true,
---           typeCheckingMode = "basic",
---         },
---       },
---     },
---   },
--- }
---
--- for name, opts in pairs(servers) do
---   vim.lsp.enable(name)  -- nvim v0.11.0 or above required
---   vim.lsp.config(name, opts) -- nvim v0.11.0 or above required
--- end
